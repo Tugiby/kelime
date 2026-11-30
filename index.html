@@ -318,7 +318,7 @@ function atesCiz() {   // sağ üst köşe: art arda bilinen her kelimede ateş 
   const n = ayar.ardisik || 0, a = $("ates");
   a.hidden = n === 0;
   a.style.fontSize = Math.min(24 + n * 2.5, 64) + "px";
-  a.firstElementChild.style.filter = n >= 20 ? "hue-rotate(250deg) saturate(1.6)" : n >= 10 ? "hue-rotate(195deg) saturate(1.5)" : n >= 5 ? "hue-rotate(-15deg) saturate(1.7)" : "none";   // turuncu -> kırmızı -> mavi -> mor
+  a.firstElementChild.style.filter = n < 10 ? "none" : `hue-rotate(${Math.floor(n / 10) * 70 % 360}deg) saturate(1.5)`;   // her 10 doğruda renk değişir
   a.lastElementChild.textContent = n;
   if (n > sonAtes) { a.classList.remove("pop"); void a.offsetWidth; a.classList.add("pop"); }
   sonAtes = n;
