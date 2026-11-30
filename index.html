@@ -33,7 +33,7 @@ nav button b{display:block;font-size:19px;font-weight:400;line-height:1.3}
 nav button.ac{color:var(--va)}
 #ust{padding:10px 16px 0;text-align:center;font-size:13px;color:var(--s);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 
-#serit{display:flex;justify-content:center;align-items:center;gap:8px;padding:6px 16px 0}
+#serit{display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:8px;padding:6px 16px 0}
 #serit select{font-size:13px;border:0;background:var(--d);color:var(--y);border-radius:16px;padding:5px 12px;max-width:60%}
 #ys{border:0;background:var(--st);color:var(--stf);border-radius:16px;padding:6px 12px;font-size:13px}
 #ys[hidden]{display:none}
@@ -43,7 +43,7 @@ nav button.ac{color:var(--va)}
 #g-calis{overflow:hidden}
 .kart,#sahne.k::before{position:absolute;top:0;bottom:0;left:0;right:0;margin:auto;width:min(88vw,380px);max-height:480px;border-radius:26px;background:var(--k)}
 #sahne.k::before{content:"";transform:scale(.93) translateY(14px);opacity:.6;box-shadow:0 6px 18px rgba(62,69,82,.08)}
-.kart{box-shadow:0 10px 30px rgba(62,69,82,.13);padding:58px 20px 22px;display:flex;touch-action:none;transform-origin:50% 90%;will-change:transform;cursor:grab;
+.kart{box-shadow:0 10px 30px rgba(62,69,82,.13);padding:78px 20px 22px;display:flex;touch-action:none;transform-origin:50% 90%;will-change:transform;cursor:grab;
   transition:transform .3s var(--yay),opacity .25s}
 .kart.yeni{animation:gir .3s var(--yay)}
 .kart.surukleniyor{transition:none}
@@ -51,9 +51,11 @@ nav button.ac{color:var(--va)}
 .kart.gidiyor{pointer-events:none;transition:transform .3s cubic-bezier(.4,0,.9,.6),opacity .3s}
 .kart>*{flex-shrink:0}
 .tin{position:absolute;inset:0;border-radius:inherit;opacity:0;pointer-events:none;transition:opacity .2s}
-.etk,.damga{position:absolute;top:21px;left:56px;right:56px;text-align:center;pointer-events:none;transition:opacity .2s}
+.etk,.damga{position:absolute;top:47px;left:20px;right:20px;text-align:center;pointer-events:none;transition:opacity .2s}
 .etk{font-size:12px;color:var(--s)}
-.damga{top:16px;left:50%;right:auto;transform:translateX(-50%);font-size:13px;font-weight:700;letter-spacing:.4px;padding:4px 14px;border-radius:20px;opacity:0;white-space:nowrap}
+.sev{position:absolute;top:15px;left:50%;transform:translateX(-50%);font-size:12px;font-weight:700;letter-spacing:.6px;padding:4px 14px;border-radius:14px;background:var(--d);color:var(--va);pointer-events:none;white-space:nowrap}
+.sev.A{background:var(--dg);color:var(--dgf)}.sev.C{background:var(--st);color:var(--stf)}
+.damga{top:42px;left:50%;right:auto;transform:translateX(-50%);font-size:13px;font-weight:700;letter-spacing:.4px;padding:4px 14px;border-radius:20px;opacity:0;white-space:nowrap}
 .damga.sag{background:var(--dg);color:var(--dgf)}.damga.sol{background:var(--yb);color:var(--ybf)}
 .ses{position:absolute;top:8px;right:10px;border:0;background:var(--d);border-radius:50%;width:38px;height:38px;font-size:16px;z-index:2}
 .yildiz{border:0;background:var(--d);color:var(--s);border-radius:50%;width:34px;height:34px;font-size:16px;line-height:1;transition:background .2s,color .2s,transform .15s var(--yay)}
@@ -120,7 +122,7 @@ nav button.ac{color:var(--va)}
 <body>
 <section id="g-calis" class="gorunum ac">
   <div id="ust"></div>
-  <div id="serit"><select id="mod" aria-label="Çalışma modu"></select><button id="ys" hidden>💾 Yedek al</button></div>
+  <div id="serit"><select id="sev" aria-label="Seviye"></select><select id="mod" aria-label="Çalışma modu"></select><button id="ys" hidden>💾 Yedek al</button></div>
   <div id="sahne"></div>
   <div id="ipucu"></div>
   <div id="alt"></div>
@@ -161,6 +163,7 @@ const KUTU = ["30 dk", "1 gün", "3 gün", "7 gün", "16 gün", "35 gün"];
 const TEST = {1: "ters", 2: "ters", 3: "sik", 4: "cloze", 5: "yaz"};
 const DURUMLAR = ["Hiç görülmedi", "Görüldü", "Bilemedim", "Öğreniliyor", "Biliyorum", "Sülük", "Havuz dışı"];
 const TURLER = ["Phrasal verb", "Edat kalıbı", "Bağlaç / zarf"];
+const SEV = {A: "A1/A2", B: "B1/B2", C: "C1/C2"};
 const YENI_LIMIT = 12, VADE_TAVAN = 25, VADE_ORANI = 0.6;
 
 // ---------- veri ----------
@@ -172,7 +175,7 @@ let duz = oku("kk_duz", {});            // hazır kelimelerde yaptığın düzen
 let sonCevap = null;           // geri al için son cevabın öncesi (sadece oturum boyunca)
 ayar.baslangic ??= Date.now();
 const K = {};   // ingilizce -> {tr, tur, ornek}
-for (const [en, tr, tur, ornek] of [...VERI, ...ekle]) K[en] = {tr, tur, ornek};
+for (const [en, tr, tur, ornek, sev] of [...VERI, ...ekle]) K[en] = {tr, tur, ornek, sev: sev || "B"};   // sev: A (A1/A2), B (B1/B2), C (C1/C2)
 for (const w in duz) if (K[w]) Object.assign(K[w], duz[w]);   // kelimeler.js güncellense de düzenlemelerin üzerine yazılmaz
 // yazma kaydırma sırasında kare kaçırmasın diye gecikmeli; sayfa kapanırken/arka plana giderken hemen yazılır
 let kt = 0;
@@ -203,7 +206,9 @@ function bugunYeni() { const t0 = new Date().setHours(0, 0, 0, 0); return Object
 const limit = () => ayar.yeni_limit ?? YENI_LIMIT;
 const mod_ = () => ayar.mod || "hepsi";   // çalışma modu: hepsi | fav | tür adı
 const zorMu = w => { const d = durum[w]; return !!d && !d.x && (d.y || 0) > 0 && (d.k || 0) < 3; };   // en az bir kez yanlış yaptın ve kelime henüz oturmadı (kutu 3'ün altında)
-const havuzda = w => { const m = mod_(); return m === "hepsi" || (m === "fav" ? fav.has(w) : m === "zor" ? zorMu(w) : K[w].tur === m); };
+const sevOk = w => { const s = ayar.sev || "B"; return s === "hepsi" || K[w].sev === s; };
+// Favoriler ve Bilemediklerim seviyeden bağımsızdır; diğer modlar seçili seviyeyle birlikte çalışır
+const havuzda = w => { const m = mod_(); return m === "fav" ? fav.has(w) : m === "zor" ? zorMu(w) : sevOk(w) && (m === "hepsi" || K[w].tur === m); };
 const vadeSayisi = () => { const t = Date.now(), zor = mod_() === "zor"; return Object.keys(durum).filter(w => K[w] && !durum[w].x && havuzda(w) && (zor || (durum[w].s || 0) <= t)).length; };
 function sec(limitsiz = false) {
   const t = Date.now(), gorulen = Object.keys(durum).filter(w => K[w] && !durum[w].x && havuzda(w));
@@ -220,7 +225,7 @@ function sec(limitsiz = false) {
 const ortakSon = (a, b, en = 3) => { let n = 0; while (n < en && n < Math.min(a.length, b.length) && a[a.length - 1 - n] === b[b.length - 1 - n]) n++; return n; };
 function siklar(w, ters = false) {   // çeldiriciler görünen metne benzer (aynı sonek, benzer uzunluk); Türkçesi aynı olan iki şık olmaz
   const ad = ters ? x => K[x].tr : x => x, aw = ad(w);
-  const aday = Object.keys(K).filter(x => x !== w)
+  const aday = Object.keys(K).filter(x => x !== w && K[x].sev === K[w].sev)   // çeldiriciler aynı seviyeden
     .map(x => [2 * ortakSon(ad(x), aw) - Math.abs(ad(x).length - aw.length) / 2 + Math.random() * 3, x]).sort((a, b) => b[0] - a[0]);
   const s = [w], tr = new Set([K[w].tr]);
   for (const [, x] of aday) { if (!tr.has(K[x].tr)) { s.push(x); tr.add(K[x].tr); } if (s.length === 4) break; }
@@ -311,7 +316,7 @@ function ciz() {
 function kartCiz() {
   const c = cur;
   $("sahne").innerHTML = `<div class="kart${c.yeni ? " yeni" : ""}" id="kart"><div class="tin"></div><div class="damga sag">✓ BİLİYORUM</div><div class="damga sol">✗ BİLMİYORUM</div>
-    <div class="etk" id="etk"></div>${yildiz(c.w)}<button class="ses" id="ses" aria-label="Sesli oku">🔊</button><div class="ic" id="ic"></div></div>`;
+    <div class="sev ${K[c.w].sev}">${SEV[K[c.w].sev]}</div><div class="etk" id="etk"></div>${yildiz(c.w)}<button class="ses" id="ses" aria-label="Sesli oku">🔊</button><div class="ic" id="ic"></div></div>`;
   c.yeni = false;
   $("ses").onclick = () => oku_(c.w);
   $("bh").onclick = () => kartCevap(false); $("bb").onclick = () => kartCevap(true);
@@ -417,7 +422,7 @@ function testBitir(dogru, secilen) {
 // ---------- kelimeler sekmesi ----------
 function listeCiz() {
   const q = norm($("ara").value.trim()), f = $("fdurum").value;
-  const sonuc = Object.keys(K).filter(w => (!q || norm(w).includes(q) || norm(K[w].tr).includes(q)) && (!f || (f === "fav" ? fav.has(w) : DURUMLAR.includes(f) ? etiket(durum[w]) === f : K[w].tur === f)));
+  const sonuc = Object.keys(K).filter(w => (!q || norm(w).includes(q) || norm(K[w].tr).includes(q)) && (!f || (f === "fav" ? fav.has(w) : f.startsWith("sev:") ? K[w].sev === f.slice(4) : DURUMLAR.includes(f) ? etiket(durum[w]) === f : K[w].tur === f)));
   $("liste").innerHTML = `<div class="sonuc" style="margin-top:10px;color:var(--s)">${sonuc.length} kelime${sonuc.length > 150 ? " (ilk 150 gösteriliyor, aramayı daralt)" : ""}</div>` +
     sonuc.slice(0, 150).map(w => `<div class="satir" data-w="${esc(w)}"><span class="rozet">${etiket(durum[w])}</span><div class="en">${fav.has(w) ? "★ " : ""}${esc(w)}</div><div class="tr">${esc(K[w].tr)}</div></div>`).join("");
 }
@@ -436,7 +441,7 @@ $("liste").onclick = e => {
   s.insertAdjacentHTML("beforeend", `<div class="islem"><button data-i="x">${d.x ? "Havuza geri al" : "Havuzdan çıkar"}</button><button data-i="s">Şimdi sor</button><button data-i="f">${fav.has(w) ? "★ Favoriden çıkar" : "☆ Favori"}</button></div>${K[w].ornek ? `<div class="tr ornek" style="margin:8px 0 0;font-size:14px">${esc(K[w].ornek)}</div>` : ""}`);
 };
 let at = 0; $("ara").oninput = () => { clearTimeout(at); at = setTimeout(listeCiz, 120); }; $("fdurum").onchange = listeCiz;
-$("fdurum").innerHTML = `<option value="">Tüm kelimeler</option><option value="fav">★ Favoriler</option>` + [...DURUMLAR, ...TURLER].map(d => `<option>${d}</option>`).join("");
+$("fdurum").innerHTML = `<option value="">Tüm kelimeler</option><option value="fav">★ Favoriler</option>` + Object.entries(SEV).map(([k, v]) => `<option value="sev:${k}">Seviye ${v}</option>`).join("") + [...DURUMLAR, ...TURLER].map(d => `<option>${d}</option>`).join("");
 
 // ---------- düzenle sekmesi: ara, anlam ekle/çıkar, örnek ve tür düzenle, yeni kelime ekle ----------
 // Hazır kelimelerde değişiklik `duz`a, senin eklediklerinde `ekle`nin kendisine yazılır. Anlamlar ";" ile ayrılmış tek metin olarak saklanır (mevcut biçim).
@@ -460,7 +465,7 @@ function duzAc(w, ham = "") {
   const o = w ? K[w] : {tr: "", tur: "", ornek: ""}, trMi = !w && /[çğıöşüÇĞİÖŞÜ]/.test(ham), eklendi = w && ekle.some(r => r[0] === w), f = $("dz-form");
   dz = {w, anlam: (w ? o.tr : trMi ? ham : "").split(";").map(s => s.trim()).filter(Boolean)};
   const v0 = w && VERI.find(r => r[0] === w);   // hazır kelimenin ilk hali; kendi eklediğinde formun açıldığı andaki hali
-  dz.orj = w ? (v0 ? {tr: v0[1], tur: v0[2] || "", ornek: v0[3] || ""} : {tr: o.tr, tur: o.tur || "", ornek: o.ornek || ""}) : null;
+  dz.orj = w ? (v0 ? {tr: v0[1], tur: v0[2] || "", ornek: v0[3] || "", sev: v0[4] || "B"} : {tr: o.tr, tur: o.tur || "", ornek: o.ornek || "", sev: o.sev}) : null;
   $("dz-ust").hidden = $("dz-liste").hidden = true; f.hidden = false;
   f.innerHTML = `<button class="ikinci" id="dz-geri" style="padding-left:0">← Geri</button>
     <div class="alan" style="margin-top:4px">İngilizce</div><input id="dz-en" value="${esc(w || (trMi ? "" : ham))}" ${w ? "disabled" : ""} autocapitalize="off" autocorrect="off" spellcheck="false">
@@ -468,6 +473,7 @@ function duzAc(w, ham = "") {
     <div class="satir-in"><input id="dz-an" placeholder="Yeni anlam yaz, Enter"><button class="ana" id="dz-an-ekle" aria-label="Anlam ekle">＋</button></div>
     <div class="alan">Örnek cümle</div><input id="dz-ornek" value="${esc(o.ornek)}" autocapitalize="off">
     <div class="alan">Tür</div><select id="dz-tur">${["", ...TURLER].map(t => `<option value="${t}"${t === (o.tur || "") ? " selected" : ""}>${t || "Kelime"}</option>`).join("")}</select>
+    <div class="alan">Seviye</div><select id="dz-sev">${Object.entries(SEV).map(([k, v]) => `<option value="${k}"${k === (w ? o.sev : ["A", "C"].includes(ayar.sev) ? ayar.sev : "B") ? " selected" : ""}>${v}</option>`).join("")}</select>
     <div class="btnler"><button class="ana" id="dz-kaydet">Kaydet</button></div>
     ${w ? `<div class="btnler"><button class="ikinci" id="dz-varsayilan" style="border:1px solid var(--dh);border-radius:14px">↺ ${v0 ? "Varsayılana döndür" : "Değişiklikleri geri al"}</button></div>` : ""}
     <div class="btnler">${w ? `<button class="ikinci" id="dz-sil">${eklendi ? "Kelimeyi sil" : durum[w] && durum[w].x ? "Havuza geri al" : "Havuzdan çıkar"}</button>` : ""}</div>
@@ -480,7 +486,7 @@ function duzAc(w, ham = "") {
   $("dz-kaydet").onclick = duzKaydet;
   if ($("dz-varsayilan")) $("dz-varsayilan").onclick = () => {   // sadece formu doldurur; Kaydet'e basana kadar hiçbir şey değişmez
     dz.anlam = dz.orj.tr.split(";").map(s => s.trim()).filter(Boolean); $("dz-an").value = "";
-    $("dz-ornek").value = dz.orj.ornek; $("dz-tur").value = dz.orj.tur; chipCiz();
+    $("dz-ornek").value = dz.orj.ornek; $("dz-tur").value = dz.orj.tur; $("dz-sev").value = dz.orj.sev; chipCiz();
     $("dz-msg").textContent = "İlk hali yüklendi. Geçerli olması için Kaydet'e bas.";
   };
   if ($("dz-sil")) $("dz-sil").onclick = duzSil;
@@ -489,22 +495,22 @@ function duzAc(w, ham = "") {
 function duzKapat() { dz = null; $("dz-form").hidden = true; $("dz-ust").hidden = $("dz-liste").hidden = false; duzListe(); }
 function duzKaydet() {
   anlamEkle();   // "＋"ya basmayı unuttuysan yazdığın anlam da kaydedilir
-  const tr = dz.anlam.join("; "), ornek = $("dz-ornek").value.trim(), tur = $("dz-tur").value, m = $("dz-msg");
+  const tr = dz.anlam.join("; "), ornek = $("dz-ornek").value.trim(), tur = $("dz-tur").value, sev = $("dz-sev").value, m = $("dz-msg");
   if (!tr) { m.textContent = "En az bir Türkçe anlam gerekli."; return; }
   let w = dz.w;
   if (w) {
-    Object.assign(K[w], {tr, tur, ornek});
+    Object.assign(K[w], {tr, tur, ornek, sev});
     const i = ekle.findIndex(r => r[0] === w);
-    if (i >= 0) { ekle[i] = [w, tr, tur, ornek]; yaz("kk_ekle", ekle); } else {
+    if (i >= 0) { ekle[i] = [w, tr, tur, ornek, sev]; yaz("kk_ekle", ekle); } else {
       const v0 = VERI.find(r => r[0] === w);   // ilk haliyle aynıysa "düzenlendi" kaydı tutulmaz
-      if (v0 && v0[1] === tr && (v0[2] || "") === tur && (v0[3] || "") === ornek) delete duz[w]; else duz[w] = {tr, tur, ornek};
+      if (v0 && v0[1] === tr && (v0[2] || "") === tur && (v0[3] || "") === ornek && (v0[4] || "B") === sev) delete duz[w]; else duz[w] = {tr, tur, ornek, sev};
       yaz("kk_duz", duz);
     }
   } else {
     w = $("dz-en").value.trim().toLowerCase();
     if (!w) { m.textContent = "İngilizce kelimeyi yaz."; return; }
     if (K[w]) { m.textContent = "Bu kelime zaten var. Aramadan bulup düzenleyebilirsin."; return; }
-    K[w] = {tr, tur, ornek}; ekle.push([w, tr, tur, ornek]); yaz("kk_ekle", ekle);
+    K[w] = {tr, tur, ornek, sev}; ekle.push([w, tr, tur, ornek, sev]); yaz("kk_ekle", ekle);
     durum[w] = {g: 0, y: 0, k: 0, d: 0, s: 0};   // eklenen kelime hemen sıraya girer
   }
   kaydet(); $("dz-ara").value = w; duzKapat();
@@ -537,13 +543,14 @@ temaUygula();
 // ---------- istatistik + ayarlar + yedek ----------
 function istCiz() {
   const say = Object.fromEntries(DURUMLAR.map(d => [d, 0])), kutu = Array(ARALIK.length).fill(0);
-  for (const w in K) { say[etiket(durum[w])]++; if (durum[w] && !durum[w].x) kutu[durum[w].k || 0]++; }
-  const top = Object.keys(K).length, [bd, by] = gun[tarih()] || [0, 0];
+  const havuz = Object.keys(K).filter(sevOk);   // kelime ve kutu istatistikleri seçili seviyeye göre
+  for (const w of havuz) { say[etiket(durum[w])]++; if (durum[w] && !durum[w].x) kutu[durum[w].k || 0]++; }
+  const top = havuz.length, [bd, by] = gun[tarih()] || [0, 0];
   let hd = 0, hy = 0; for (let i = 0; i < 7; i++) { const g = new Date(); g.setDate(g.getDate() - i); const x = gun[tarih(g)] || [0, 0]; hd += x[0]; hy += x[1]; }
   const zor = Object.keys(K).filter(w => durum[w]?.y).sort((a, b) => durum[b].y - durum[a].y).slice(0, 10);
   $("ist").innerHTML = `<h2>Bugün</h2><div class="kutu"><div><b>${bd}</b>doğru</div><div><b>${by}</b>yanlış</div><div><b>${seri()}</b>gün seri</div></div>
     <h2>Son 7 gün</h2><div class="kutu"><div><b>${hd}</b>doğru</div><div><b>${hy}</b>yanlış</div><div><b>${hd + hy ? Math.round(100 * hd / (hd + hy)) : 0}%</b>başarı</div></div>
-    <h2>Kelimeler (${top}) · ★ ${[...fav].filter(w => K[w]).length} favori</h2>${DURUMLAR.map(d => `<div class="cubuk"><span>${d}</span><div class="c"><i style="width:${100 * say[d] / top}%"></i></div><span>${say[d]}</span></div>`).join("")}
+    <h2>Kelimeler · ${(ayar.sev || "B") === "hepsi" ? "tüm seviyeler" : SEV[ayar.sev || "B"]} (${top}) · ★ ${[...fav].filter(w => K[w]).length} favori</h2>${DURUMLAR.map(d => `<div class="cubuk"><span>${d}</span><div class="c"><i style="width:${100 * say[d] / top}%"></i></div><span>${say[d]}</span></div>`).join("")}
     <h2>Kutular (sonraki tekrar aralığı)</h2><div class="kutu">${kutu.map((n, i) => `<div><b>${n}</b>${KUTU[i]}</div>`).join("")}</div>
     ${zor.length ? `<h2>En çok zorlandıkların</h2>${zor.map(w => `<div class="satir"><span class="rozet">${durum[w].y} yanlış</span><div class="en">${esc(w)}</div><div class="tr">${esc(K[w].tr)}</div></div>`).join("")}` : ""}
     <h2>Ayarlar</h2><div class="satir">Günlük yeni kelime sınırı<input id="a-limit" type="number" min="1" max="200" value="${limit()}" style="margin-top:6px"></div>
@@ -595,6 +602,9 @@ $("mod").innerHTML = [["hepsi", "Tüm kelimeler"], ["fav", "★ Favoriler"], ["z
   .map(([v, t]) => `<option value="${v}">${t}</option>`).join("");
 $("mod").value = mod_();
 $("mod").onchange = e => { ayar.mod = e.target.value; yazHepsi(); cur = null; sonraki(); };
+$("sev").innerHTML = [["B", SEV.B], ["A", SEV.A], ["C", SEV.C], ["hepsi", "Tüm seviyeler"]].map(([v, t]) => `<option value="${v}">${v === "hepsi" ? t : "Seviye " + t}</option>`).join("");
+$("sev").value = ayar.sev || "B";
+$("sev").onchange = e => { ayar.sev = e.target.value; yazHepsi(); cur = null; sonraki(); };
 $("ys").onclick = yedekAl;
 navigator.storage?.persist?.();
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
