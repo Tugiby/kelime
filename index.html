@@ -225,7 +225,9 @@ const havuzda = w => { const m = mod_(); return m === "fav" ? fav.has(w) : m ===
 const vadeSayisi = () => { const t = Date.now(), zor = mod_() === "zor"; return Object.keys(durum).filter(w => K[w] && !durum[w].x && havuzda(w) && (zor || (durum[w].s || 0) <= t)).length; };
 function sec(limitsiz = false) {
   const t = Date.now(), gorulen = Object.keys(durum).filter(w => K[w] && !durum[w].x && havuzda(w));
-  const vadesi = mod_() === "zor" ? gorulen : gorulen.filter(w => (durum[w].s || 0) <= t);   // "Bilemediklerim"de tekrar zamanı beklenmez, hepsi sırayla gelir
+  const bek = gorulen.filter(w => durum[w].kalan !== undefined && durum[w].kalan <= 0);   // bilinmeyen kelime 3 kart sonra hemen gelir
+  if (bek.length) { const w = bek[0]; return [(durum[w].k || 0) === 0 ? "kart" : "test", w]; }
+  const vadesi = mod_() === "zor" ? gorulen : gorulen.filter(w => durum[w].kalan === undefined && (durum[w].s || 0) <= t);   // "Bilemediklerim"de tekrar zamanı beklenmez, hepsi sırayla gelir
   const yeniOk = limitsiz || mod_() === "fav" || (bugunYeni() < limit() && vadesi.length <= VADE_TAVAN);   // favori modunda günlük sınır yok
   const yeni = yeniOk ? Object.keys(K).filter(w => !(w in durum) && havuzda(w)) : [];
   if (yeni.length && (!vadesi.length || Math.random() > VADE_ORANI)) return ["kart", yeni[Math.floor(Math.random() * yeni.length)]];
@@ -264,6 +266,7 @@ function kayit(c, dogru) {   // cevabı kaydeder; geri alabilmek için öncesini
   const gt = tarih();
   sonCevap = {w: c.w, mod: c.mod, once: c.once, onceki: JSON.stringify(durum[c.w]), gt, gunOnce: JSON.stringify(gun[gt] ?? null), ardisik: ayar.ardisik || 0};
   planla(durum[c.w], dogru); gunSay(dogru);
+  if (!dogru) durum[c.w].kalan = 3;   // 2 kart araya girsin, 3. kartta bu kelime yeniden gelsin
   ayar.ardisik = dogru ? (ayar.ardisik || 0) + 1 : 0;   // art arda bilinen kelime sayısı (yanlışta sıfırlanır)
   ayar.yedek_sonrasi = (ayar.yedek_sonrasi || 0) + 1;
   kaydet(); ustYaz();
@@ -302,10 +305,11 @@ function oku_(w) {   // iOS'ta ilk dokunuştan sonra çalışır
 // ---------- çalışma ekranı ----------
 let cur = null;
 function sonraki(limitsiz = false) {
+  for (const x of Object.values(durum)) if (x.kalan > 0) x.kalan--;   // yanlış bilinen kelimelerin geri sayımı
   const r = sec(limitsiz);
   if (!r) { cur = null; return ciz(); }
   const [tur, w] = r, once = w in durum ? JSON.stringify(durum[w]) : null, d = durum[w] ??= {g: 0, y: 0, k: 0, d: 0, ilk: Date.now()};
-  d.g++; d.son = Date.now(); d.s = Date.now() + ARALIK[0];   // cevaplamadan çıkılırsa yarım saat sonra tekrar gelir
+  delete d.kalan; d.g++; d.son = Date.now(); d.s = Date.now() + ARALIK[0];   // cevaplamadan çıkılırsa yarım saat sonra tekrar gelir
   kaydet();
   let mod = "kart";
   if (tur === "test") { mod = TEST[d.k] || "sik"; if (mod === "cloze" && !cloze(w)) mod = "sik"; }
