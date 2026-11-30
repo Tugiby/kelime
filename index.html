@@ -25,6 +25,10 @@ html[data-t=sage]{--z:#F1F4EE;--k:#fff;--y:#36423A;--s:#7C8A80;--v:#5B8263;--va:
 html,body{margin:0;height:100%;background:var(--z);color:var(--y);font-family:-apple-system,"SF Pro Text","Segoe UI",sans-serif;overscroll-behavior:none}
 body{display:flex;flex-direction:column;height:100dvh;padding-top:env(safe-area-inset-top);-webkit-user-select:none;user-select:none}
 button{font-family:inherit;touch-action:manipulation}
+button,select,summary,label,.tema,.satir,input[type=checkbox]{cursor:pointer}   /* bilgisayarda tıklanabilir şeyler el imleci gösterir */
+button:disabled{cursor:default}
+.kart:active{cursor:grabbing}
+input:not([type=checkbox]){cursor:text}
 .gorunum{display:none;flex:1;min-height:0;flex-direction:column}
 .gorunum.ac{display:flex}
 nav{display:flex;background:var(--k);border-top:1px solid var(--dh);padding-bottom:env(safe-area-inset-bottom)}
@@ -43,7 +47,7 @@ nav button.ac{color:var(--va)}
 #g-calis{overflow:hidden}
 .kart,#sahne.k::before{position:absolute;top:0;bottom:0;left:0;right:0;margin:auto;width:min(88vw,380px);max-height:480px;border-radius:26px;background:var(--k)}
 #sahne.k::before{content:"";transform:scale(.93) translateY(14px);opacity:.6;box-shadow:0 6px 18px rgba(62,69,82,.08)}
-.kart{box-shadow:0 10px 30px rgba(62,69,82,.13);padding:78px 20px 22px;display:flex;touch-action:none;transform-origin:50% 90%;will-change:transform;cursor:grab;
+.kart{box-shadow:0 10px 30px rgba(62,69,82,.13);padding:78px 20px 22px;display:flex;touch-action:none;transform-origin:50% 90%;will-change:transform;cursor:pointer;
   transition:transform .3s var(--yay),opacity .25s}
 .kart.yeni{animation:gir .3s var(--yay)}
 .kart.surukleniyor{transition:none}
@@ -72,6 +76,7 @@ nav button.ac{color:var(--va)}
 .tur{display:inline-block;font-size:12px;background:var(--d);color:var(--va);border-radius:20px;padding:3px 12px;margin-bottom:14px}
 .buyuk{font-weight:600;line-height:1.18;overflow-wrap:anywhere}
 .buyuk.tr{color:var(--va)}
+.tanim{margin-top:12px;font-size:15px;font-style:italic;color:var(--y);line-height:1.35}
 .ornek{margin-top:18px;font-size:15px;color:var(--s);line-height:1.4}
 #alt{display:flex;justify-content:center;align-items:center;gap:24px;padding:4px 0 14px}
 #alt button{width:62px;height:62px;border-radius:50%;border:0;font-size:27px;background:var(--k);box-shadow:0 4px 14px rgba(62,69,82,.14);transition:transform .15s var(--yay)}
@@ -175,7 +180,7 @@ let duz = oku("kk_duz", {});            // hazır kelimelerde yaptığın düzen
 let sonCevap = null;           // geri al için son cevabın öncesi (sadece oturum boyunca)
 ayar.baslangic ??= Date.now();
 const K = {};   // ingilizce -> {tr, tur, ornek}
-for (const [en, tr, tur, ornek, sev] of [...VERI, ...ekle]) K[en] = {tr, tur, ornek, sev: sev || "B"};   // sev: A (A1/A2), B (B1/B2), C (C1/C2)
+for (const [en, tr, tur, ornek, sev, tanim] of [...VERI, ...ekle]) K[en] = {tr, tur, ornek, sev: sev || "B", tanim: tanim || ""};   // tanim: kısa İngilizce açıklama   // sev: A (A1/A2), B (B1/B2), C (C1/C2)
 for (const w in duz) if (K[w]) Object.assign(K[w], duz[w]);   // kelimeler.js güncellense de düzenlemelerin üzerine yazılmaz
 // yazma kaydırma sırasında kare kaçırmasın diye gecikmeli; sayfa kapanırken/arka plana giderken hemen yazılır
 let kt = 0;
@@ -270,8 +275,18 @@ document.addEventListener("click", e => {   // her yıldız (kart, test, liste) 
   const w = b.dataset.w; fav.has(w) ? fav.delete(w) : fav.add(w); kaydet();
   document.querySelectorAll(".yildiz").forEach(x => { if (x.dataset.w === w) { x.textContent = fav.has(w) ? "★" : "☆"; x.classList.toggle("ac", fav.has(w)); } });
 });
-function oku_(w) {   // sesli okuma (iOS'ta ilk dokunuştan sonra çalışır)
-  try { speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(w); u.lang = "en-US"; u.rate = 0.9; speechSynthesis.speak(u); } catch {}
+// Sesli okuma gecikmesi: ses listesi baştan alınır, yerel (internetsiz) İngilizce ses seçilir, motor ilk dokunuşta sessizce ısıtılır
+let ttsSes = null;
+const sesSec = () => {
+  try { const v = speechSynthesis.getVoices(), en = v.filter(x => /^en[-_]US/i.test(x.lang)); ttsSes = en.find(x => x.localService) || en[0] || v.find(x => /^en/i.test(x.lang)) || null; } catch {}
+};
+try { sesSec(); speechSynthesis.onvoiceschanged = sesSec; } catch {}
+document.addEventListener("pointerdown", () => { try { const u = new SpeechSynthesisUtterance(" "); u.volume = 0; speechSynthesis.speak(u); } catch {} }, {once: true});
+function oku_(w) {   // iOS'ta ilk dokunuştan sonra çalışır
+  try {
+    if (speechSynthesis.speaking || speechSynthesis.pending) speechSynthesis.cancel();   // boşken cancel() çağırmak gecikme yaratıyor
+    const u = new SpeechSynthesisUtterance(w); u.lang = "en-US"; if (ttsSes) u.voice = ttsSes; u.rate = 0.9; speechSynthesis.speak(u);
+  } catch {}
 }
 
 // ---------- çalışma ekranı ----------
@@ -329,7 +344,7 @@ function kartIcerik() {
   const c = cur, o = K[c.w], metin = c.flipped ? o.tr : c.w, n = metin.length;
   const boy = n > 28 ? 22 : n > 18 ? 27 : n > 12 ? 34 : 40;
   $("etk").textContent = (c.flipped ? "Türkçe" : "İngilizce") + " · dokun, çevir";
-  $("ic").innerHTML = `<div class="ici">${o.tur ? `<div class="tur">${esc(o.tur)}</div>` : ""}<div class="buyuk${c.flipped ? " tr" : ""}" style="font-size:${boy}px">${esc(metin)}</div>${c.flipped && o.ornek ? `<div class="ornek">${esc(o.ornek)}</div>` : ""}</div>`;
+  $("ic").innerHTML = `<div class="ici">${o.tur ? `<div class="tur">${esc(o.tur)}</div>` : ""}<div class="buyuk${c.flipped ? " tr" : ""}" style="font-size:${boy}px">${esc(metin)}</div>${c.flipped && o.tanim ? `<div class="tanim">${esc(o.tanim)}</div>` : ""}${c.flipped && o.ornek ? `<div class="ornek">${esc(o.ornek)}</div>` : ""}</div>`;
   $("ipucu").textContent = c.uyar ? "Anlamı gördün. Biliyorsan ✓ (sağa), bilmiyorsan ✗ (sola)" : c.flipped ? "Sağa: biliyorum · Sola: bilmiyorum" : "Önce anlamı gör: karta dokun ya da ✓ / ✗'e bas";
 }
 async function cevir() {
@@ -410,8 +425,8 @@ function testBitir(dogru, secilen) {
     b.querySelector("small").textContent = ters ? x : K[x].tr;   // karşılığı yer ayrılmış satırda görünür, düzen kaymaz
     b.disabled = true; if (x === c.w) b.classList.add("dogru"); else if (x === secilen) b.classList.add("yanlis");
   });
-  const o = K[c.w].ornek;
-  $("sonuc").innerHTML = (dogru ? "Doğru ✓" : `Doğrusu: <b>${esc(c.w)}</b> — ${esc(K[c.w].tr)}`) + (o ? `<br><span style="color:var(--s)">${esc(o)}</span>` : "") +
+  const o = K[c.w].ornek, t = K[c.w].tanim;
+  $("sonuc").innerHTML = (dogru ? "Doğru ✓" : `Doğrusu: <b>${esc(c.w)}</b> — ${esc(K[c.w].tr)}`) + (t ? `<br><i>${esc(t)}</i>` : "") + (o ? `<br><span style="color:var(--s)">${esc(o)}</span>` : "") +
     `<br><span style="color:var(--s);font-size:13px">${KUTU[durum[c.w].k]} sonra tekrar</span>`;
   $("sonuc").style.color = dogru ? "var(--dgf)" : "var(--ybf)";
   if ($("yaz")) { $("yaz").disabled = true; $("gonder").remove(); $("pas").remove(); }
@@ -465,12 +480,13 @@ function duzAc(w, ham = "") {
   const o = w ? K[w] : {tr: "", tur: "", ornek: ""}, trMi = !w && /[çğıöşüÇĞİÖŞÜ]/.test(ham), eklendi = w && ekle.some(r => r[0] === w), f = $("dz-form");
   dz = {w, anlam: (w ? o.tr : trMi ? ham : "").split(";").map(s => s.trim()).filter(Boolean)};
   const v0 = w && VERI.find(r => r[0] === w);   // hazır kelimenin ilk hali; kendi eklediğinde formun açıldığı andaki hali
-  dz.orj = w ? (v0 ? {tr: v0[1], tur: v0[2] || "", ornek: v0[3] || "", sev: v0[4] || "B"} : {tr: o.tr, tur: o.tur || "", ornek: o.ornek || "", sev: o.sev}) : null;
+  dz.orj = w ? (v0 ? {tr: v0[1], tur: v0[2] || "", ornek: v0[3] || "", sev: v0[4] || "B", tanim: v0[5] || ""} : {tr: o.tr, tur: o.tur || "", ornek: o.ornek || "", sev: o.sev, tanim: o.tanim || ""}) : null;
   $("dz-ust").hidden = $("dz-liste").hidden = true; f.hidden = false;
   f.innerHTML = `<button class="ikinci" id="dz-geri" style="padding-left:0">← Geri</button>
     <div class="alan" style="margin-top:4px">İngilizce</div><input id="dz-en" value="${esc(w || (trMi ? "" : ham))}" ${w ? "disabled" : ""} autocapitalize="off" autocorrect="off" spellcheck="false">
     <div class="alan">Türkçe anlamlar</div><div id="dz-chips"></div>
     <div class="satir-in"><input id="dz-an" placeholder="Yeni anlam yaz, Enter"><button class="ana" id="dz-an-ekle" aria-label="Anlam ekle">＋</button></div>
+    <div class="alan">İngilizce açıklama</div><input id="dz-tanim" value="${esc(o.tanim)}" autocapitalize="off" placeholder="Kısa İngilizce açıklama">
     <div class="alan">Örnek cümle</div><input id="dz-ornek" value="${esc(o.ornek)}" autocapitalize="off">
     <div class="alan">Tür</div><select id="dz-tur">${["", ...TURLER].map(t => `<option value="${t}"${t === (o.tur || "") ? " selected" : ""}>${t || "Kelime"}</option>`).join("")}</select>
     <div class="alan">Seviye</div><select id="dz-sev">${Object.entries(SEV).map(([k, v]) => `<option value="${k}"${k === (w ? o.sev : ["A", "C"].includes(ayar.sev) ? ayar.sev : "B") ? " selected" : ""}>${v}</option>`).join("")}</select>
@@ -486,7 +502,7 @@ function duzAc(w, ham = "") {
   $("dz-kaydet").onclick = duzKaydet;
   if ($("dz-varsayilan")) $("dz-varsayilan").onclick = () => {   // sadece formu doldurur; Kaydet'e basana kadar hiçbir şey değişmez
     dz.anlam = dz.orj.tr.split(";").map(s => s.trim()).filter(Boolean); $("dz-an").value = "";
-    $("dz-ornek").value = dz.orj.ornek; $("dz-tur").value = dz.orj.tur; $("dz-sev").value = dz.orj.sev; chipCiz();
+    $("dz-ornek").value = dz.orj.ornek; $("dz-tanim").value = dz.orj.tanim; $("dz-tur").value = dz.orj.tur; $("dz-sev").value = dz.orj.sev; chipCiz();
     $("dz-msg").textContent = "İlk hali yüklendi. Geçerli olması için Kaydet'e bas.";
   };
   if ($("dz-sil")) $("dz-sil").onclick = duzSil;
@@ -495,22 +511,22 @@ function duzAc(w, ham = "") {
 function duzKapat() { dz = null; $("dz-form").hidden = true; $("dz-ust").hidden = $("dz-liste").hidden = false; duzListe(); }
 function duzKaydet() {
   anlamEkle();   // "＋"ya basmayı unuttuysan yazdığın anlam da kaydedilir
-  const tr = dz.anlam.join("; "), ornek = $("dz-ornek").value.trim(), tur = $("dz-tur").value, sev = $("dz-sev").value, m = $("dz-msg");
+  const tr = dz.anlam.join("; "), ornek = $("dz-ornek").value.trim(), tanim = $("dz-tanim").value.trim(), tur = $("dz-tur").value, sev = $("dz-sev").value, m = $("dz-msg");
   if (!tr) { m.textContent = "En az bir Türkçe anlam gerekli."; return; }
   let w = dz.w;
   if (w) {
-    Object.assign(K[w], {tr, tur, ornek, sev});
+    Object.assign(K[w], {tr, tur, ornek, sev, tanim});
     const i = ekle.findIndex(r => r[0] === w);
-    if (i >= 0) { ekle[i] = [w, tr, tur, ornek, sev]; yaz("kk_ekle", ekle); } else {
+    if (i >= 0) { ekle[i] = [w, tr, tur, ornek, sev, tanim]; yaz("kk_ekle", ekle); } else {
       const v0 = VERI.find(r => r[0] === w);   // ilk haliyle aynıysa "düzenlendi" kaydı tutulmaz
-      if (v0 && v0[1] === tr && (v0[2] || "") === tur && (v0[3] || "") === ornek && (v0[4] || "B") === sev) delete duz[w]; else duz[w] = {tr, tur, ornek, sev};
+      if (v0 && v0[1] === tr && (v0[2] || "") === tur && (v0[3] || "") === ornek && (v0[4] || "B") === sev && (v0[5] || "") === tanim) delete duz[w]; else duz[w] = {tr, tur, ornek, sev, tanim};
       yaz("kk_duz", duz);
     }
   } else {
     w = $("dz-en").value.trim().toLowerCase();
     if (!w) { m.textContent = "İngilizce kelimeyi yaz."; return; }
     if (K[w]) { m.textContent = "Bu kelime zaten var. Aramadan bulup düzenleyebilirsin."; return; }
-    K[w] = {tr, tur, ornek, sev}; ekle.push([w, tr, tur, ornek, sev]); yaz("kk_ekle", ekle);
+    K[w] = {tr, tur, ornek, sev, tanim}; ekle.push([w, tr, tur, ornek, sev, tanim]); yaz("kk_ekle", ekle);
     durum[w] = {g: 0, y: 0, k: 0, d: 0, s: 0};   // eklenen kelime hemen sıraya girer
   }
   kaydet(); $("dz-ara").value = w; duzKapat();
