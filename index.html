@@ -218,22 +218,26 @@ function seri() {
 function bugunYeni() { const t0 = new Date().setHours(0, 0, 0, 0); return Object.values(durum).filter(d => (d.ilk || 0) >= t0).length; }
 const limit = () => (ayar.yeni_limit ?? YENI_LIMIT) + (ayar.ekstra_gun === tarih() ? ayar.ekstra || 0 : 0);   // "yine de getir" bugünkü sınırı 10 artırır
 const mod_ = () => ayar.mod || "hepsi";   // çalışma modu: hepsi | fav | tür adı
-const zorMu = w => { const d = durum[w]; return !!d && !d.x && (d.y || 0) > 0 && (d.k || 0) < 3; };   // en az bir kez yanlış yaptın ve kelime henüz oturmadı (kutu 3'ün altında)
+const zorMu = w => { const d = durum[w]; return !!d && !d.x && (d.y || 0) > 0 && (d.zd ?? d.k ?? 0) < 2; };   // en az bir kez yanlış yaptın ve yanlıştan beri 2 kez doğru bilmedin (zd = yanlıştan sonraki doğru sayısı)
+const bilMu = w => { const d = durum[w]; return !!d && !d.x && (d.d || 0) > 0 && !zorMu(w); };   // en az bir kez doğru bildin ve Bilemediklerim'de değil
+const listeMod = () => mod_() === "zor" || mod_() === "bil";   // bu modlarda tekrar zamanı beklenmez, kelimeler sırayla döner
 const sevOk = w => { const s = ayar.sev || "B"; return s === "hepsi" || K[w].sev === s; };
 // Favoriler ve Bilemediklerim seviyeden bağımsızdır; diğer modlar seçili seviyeyle birlikte çalışır
-const havuzda = w => { const m = mod_(); return m === "fav" ? fav.has(w) : m === "zor" ? zorMu(w) : sevOk(w) && (m === "hepsi" || K[w].tur === m); };
-const vadeSayisi = () => { const t = Date.now(), zor = mod_() === "zor"; return Object.keys(durum).filter(w => K[w] && !durum[w].x && havuzda(w) && (zor || (durum[w].s || 0) <= t)).length; };
+const havuzda = w => { const m = mod_(); return m === "fav" ? fav.has(w) : m === "zor" ? zorMu(w) : m === "bil" ? bilMu(w) : sevOk(w) && (m === "hepsi" || K[w].tur === m); };
+const vadeSayisi = () => { const t = Date.now(), liste = listeMod(); return Object.keys(durum).filter(w => K[w] && !durum[w].x && havuzda(w) && (liste || (durum[w].s || 0) <= t)).length; };
 function sec(limitsiz = false) {
-  const t = Date.now(), gorulen = Object.keys(durum).filter(w => K[w] && !durum[w].x && havuzda(w));
-  const bek = gorulen.filter(w => durum[w].kalan !== undefined && durum[w].kalan <= 0);   // bilinmeyen kelime 3 kart sonra hemen gelir
+  const t = Date.now(), liste = listeMod(), onceki = cur?.w;
+  const hepsi = Object.keys(durum).filter(w => K[w] && !durum[w].x && havuzda(w));
+  const gorulen = hepsi.length > 1 ? hepsi.filter(w => w !== onceki) : hepsi;   // aynı kelime art arda iki kez gelmesin
+  const bek = gorulen.filter(w => durum[w].kalan !== undefined && durum[w].kalan <= 0);   // bilinmeyen kelime KALAN_KART kart sonra gelir
   if (bek.length) { const w = bek[0]; return [(durum[w].k || 0) === 0 ? "kart" : "test", w]; }
-  const vadesi = mod_() === "zor" ? gorulen : gorulen.filter(w => durum[w].kalan === undefined && (durum[w].s || 0) <= t);   // "Bilemediklerim"de tekrar zamanı beklenmez, hepsi sırayla gelir
+  const vadesi = liste ? gorulen.filter(w => durum[w].kalan === undefined) : gorulen.filter(w => durum[w].kalan === undefined && (durum[w].s || 0) <= t);   // liste modlarında tekrar zamanı beklenmez; yeni yanlış yapılan kelime bekleme süresi dolana kadar atlanır
   const yeniOk = limitsiz || mod_() === "fav" || (bugunYeni() < limit() && vadesi.length <= VADE_TAVAN);   // favori modunda günlük sınır yok
   const yeni = yeniOk ? Object.keys(K).filter(w => !(w in durum) && havuzda(w)) : [];
   if (yeni.length && (!vadesi.length || Math.random() > VADE_ORANI)) return ["kart", yeni[Math.floor(Math.random() * yeni.length)]];
-  const aday = vadesi.length || !limitsiz ? vadesi : gorulen;   // "yine de": vadesi gelmemiş en yakın tekrar erken gelir
+  const aday = vadesi.length || (!limitsiz && !liste) ? vadesi : gorulen;   // "yine de": vadesi gelmemiş en yakın tekrar erken gelir; listede bekleyen kelimeler de son çare olarak gelir
   if (!aday.length) return null;
-  const anahtar = mod_() === "zor" ? x => durum[x].son || 0 : x => durum[x].s || 0;   // normalde en çok geciken; Bilemediklerim'de en uzun süredir gösterilmeyen (sırayla döner)
+  const anahtar = liste ? x => durum[x].son || 0 : x => durum[x].s || 0;   // normalde en çok geciken; Bilemediklerim'de en uzun süredir gösterilmeyen (sırayla döner)
   const w = aday.reduce((a, b) => anahtar(a) <= anahtar(b) ? a : b);
   return [(durum[w].k || 0) === 0 ? "kart" : "test", w];
 }
@@ -266,7 +270,8 @@ function kayit(c, dogru) {   // cevabı kaydeder; geri alabilmek için öncesini
   const gt = tarih();
   sonCevap = {w: c.w, mod: c.mod, once: c.once, onceki: JSON.stringify(durum[c.w]), gt, gunOnce: JSON.stringify(gun[gt] ?? null), ardisik: ayar.ardisik || 0};
   planla(durum[c.w], dogru); gunSay(dogru);
-  if (!dogru) durum[c.w].kalan = 3;   // 2 kart araya girsin, 3. kartta bu kelime yeniden gelsin
+  durum[c.w].zd = dogru ? (durum[c.w].zd ?? 0) + 1 : 0;   // yanlıştan beri doğru sayısı: Bilemediklerim'den çıkmak için 2 gerekir
+  if (!dogru) durum[c.w].kalan = 10;   // yanlış bilinen kelime Bilemediklerim'e girer, 10 kart sonra yeniden gelir
   ayar.ardisik = dogru ? (ayar.ardisik || 0) + 1 : 0;   // art arda bilinen kelime sayısı (yanlışta sıfırlanır)
   ayar.yedek_sonrasi = (ayar.yedek_sonrasi || 0) + 1;
   kaydet(); ustYaz();
@@ -334,6 +339,8 @@ function ustYaz() {
   $("ys").hidden = !yedekGerek();
   const zo = $("mod").querySelector('option[value="zor"]');
   if (zo) zo.textContent = `✗ Bilemediklerim (${Object.keys(durum).filter(w => K[w] && zorMu(w)).length})`;
+  const bo = $("mod").querySelector('option[value="bil"]');
+  if (bo) bo.textContent = `✓ Bildiklerim (${Object.keys(durum).filter(w => K[w] && bilMu(w)).length})`;
 }
 function ciz() {
   ustYaz();
@@ -343,8 +350,8 @@ function ciz() {
   if (!cur) {
     const gorulen = Object.keys(durum).filter(w => K[w] && !durum[w].x), sn = Math.min(...gorulen.map(w => durum[w].s || 0));
     const b = isFinite(sn) ? `Sıradaki tekrar ${sn <= Date.now() ? "şimdi" : Math.ceil((sn - Date.now()) / 60000) + " dk sonra"}.` : "";
-    const zor = mod_() === "zor";
-    sahne.innerHTML = `<div class="test"><div class="sozcuk">${zor ? "Bilemediğin kelime kalmadı 🎉" : "Şimdilik bu kadar 🎉"}</div><div class="sonuc" style="color:var(--s)">${zor ? "Yanlış yaptığın kelimeler oturdu. Üstteki seçiciden başka bir moda geçebilirsin." : `Günlük yeni kelime sınırı doldu ve vadesi gelen tekrar yok.<br>${b}`}</div>
+    const zor = listeMod(), bil = mod_() === "bil";
+    sahne.innerHTML = `<div class="test"><div class="sozcuk">${bil ? "Henüz bildiğin kelime yok" : zor ? "Bilemediğin kelime kalmadı 🎉" : "Şimdilik bu kadar 🎉"}</div><div class="sonuc" style="color:var(--s)">${bil ? "Bir kelimeyi doğru bildikçe burada birikir. Üstteki seçiciden başka bir moda geçebilirsin." : zor ? "Yanlış yaptığın kelimeler oturdu. Üstteki seçiciden başka bir moda geçebilirsin." : `Günlük yeni kelime sınırı doldu ve vadesi gelen tekrar yok.<br>${b}`}</div>
       ${zor ? "" : `<button class="ana" id="yine">Yine de yeni kelime getir</button>`}<button class="ikinci" id="yenile">Tekrar kontrol et</button></div>`;
     if ($("yine")) $("yine").onclick = () => {
       ayar.ekstra = (ayar.ekstra_gun === tarih() ? ayar.ekstra || 0 : 0) + 10; ayar.ekstra_gun = tarih(); yazHepsi();   // 10 kelime daha
@@ -642,7 +649,7 @@ document.querySelectorAll("nav button").forEach(b => b.onclick = () => {
   if (b.dataset.g === "g-kelime") listeCiz(); if (b.dataset.g === "g-ist") istCiz(); if (b.dataset.g === "g-duz" && !dz) duzListe();
   if (b.dataset.g === "g-calis") cur && !cur.bitti ? ciz() : sonraki();
 });
-$("mod").innerHTML = [["hepsi", "Tüm kelimeler"], ["fav", "★ Favoriler"], ["zor", "✗ Bilemediklerim"], ["Phrasal verb", "Phrasal verb"], ["Edat kalıbı", "Edat kalıbı"], ["Bağlaç / zarf", "Bağlaç / zarf"]]
+$("mod").innerHTML = [["hepsi", "Tüm kelimeler"], ["fav", "★ Favoriler"], ["zor", "✗ Bilemediklerim"], ["bil", "✓ Bildiklerim"],["Phrasal verb", "Phrasal verb"], ["Edat kalıbı", "Edat kalıbı"], ["Bağlaç / zarf", "Bağlaç / zarf"]]
   .map(([v, t]) => `<option value="${v}">${t}</option>`).join("");
 $("mod").value = mod_();
 $("mod").onchange = e => { ayar.mod = e.target.value; yazHepsi(); cur = null; sonraki(); };
